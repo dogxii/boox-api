@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reading Stats — Boox</title>
+  <meta name="description" content="A minimal reading statistics dashboard powered by Boox. Embeddable SVG cards and badges for your GitHub profile or website.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #faf8f4;
+      --bg-card: #ffffff;
+      --bg-code: #f5f1eb;
+      --text: #2c2c2c;
+      --text-s: #6b6560;
+      --text-t: #9b9590;
+      --accent: #4c8c6e;
+      --accent-h: #3d7359;
+      --border: #e8e2d8;
+      --border-l: #f0ebe3;
+      --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.03);
+      --shadow-h: 0 2px 8px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.06);
+      --r: 10px;
+      --serif: 'Georgia', 'Noto Serif SC', 'Source Han Serif CN', serif;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+      --mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      --ease: 0.2s ease;
+    }
+
+    [data-theme="dark"] {
+      --bg: #18191c;
+      --bg-card: #1e2024;
+      --bg-code: #252830;
+      --text: #e0ddd8;
+      --text-s: #a8a098;
+      --text-t: #6b6560;
+      --accent: #6bba8a;
+      --accent-h: #7fd09e;
+      --border: #2a2d34;
+      --border-l: #2a2d34;
+      --shadow: 0 1px 3px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.15);
+      --shadow-h: 0 2px 8px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.2);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--serif);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+    /* ---- Header ---- */
+    header { padding: 52px 0 0; text-align: center; position: relative; }
+
+    .theme-toggle {
+      position: absolute; top: 16px; right: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 50%; width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: var(--ease); font-size: 16px; line-height: 1;
+    }
+    .theme-toggle:hover { box-shadow: var(--shadow-h); transform: scale(1.08); }
+
+    .logo { font-size: 44px; margin-bottom: 6px; display: block; animation: float 3s ease-in-out infinite; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+
+    h1 { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
+    .subtitle { font-size: 0.92rem; color: var(--text-t); font-style: italic; margin-bottom: 36px; }
+
+    /* ---- Stats Grid ---- */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 20px 16px; text-align: center;
+      box-shadow: var(--shadow); transition: var(--ease);
+    }
+    .stat-card:hover { box-shadow: var(--shadow-h); transform: translateY(-2px); }
+
+    .stat-icon { font-size: 22px; margin-bottom: 6px; display: block; }
+    .stat-value {
+      font-family: var(--mono); font-size: 1.5rem; font-weight: 700;
+      color: var(--accent); display: block; line-height: 1.3;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--text-t); display: block; margin-top: 2px; }
+
+    /* ---- Recently Finished ---- */
+    .section { margin-bottom: 40px; }
+    .section-title {
+      font-size: 1.05rem; font-weight: 600; margin-bottom: 16px;
+      color: var(--text-s); display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    .book-list { list-style: none; }
+    .book-item {
+      display: flex; align-items: baseline; justify-content: space-between;
+      padding: 12px 16px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r); margin-bottom: 8px; transition: var(--ease);
+      gap: 12px;
+    }
+    .book-item:hover { box-shadow: var(--shadow-h); }
+    .book-title { font-size: 0.92rem; font-weight: 500; flex: 1; min-width: 0; }
+    .book-title span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .book-author { font-size: 0.8rem; color: var(--text-t); font-style: italic; white-space: nowrap; }
+    .book-date { font-size: 0.75rem; color: var(--text-t); font-family: var(--mono); white-space: nowrap; }
+
+    /* ---- Embeds Section ---- */
+    h2 {
+      font-size: 1.2rem; font-weight: 600; margin-bottom: 20px;
+      padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    }
+
+    .embed-block { margin-bottom: 32px; }
+    .embed-label {
+      font-family: var(--sans); font-size: 0.82rem; font-weight: 600;
+      color: var(--text-s); margin-bottom: 10px; display: block;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+
+    .embed-preview {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 20px; margin-bottom: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      justify-content: center; overflow-x: auto;
+    }
+    .embed-preview img { max-width: 100%; height: auto; }
+
+    .code-block {
+      position: relative; background: var(--bg-code); border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden;
+    }
+    .code-block pre {
+      padding: 14px 16px; overflow-x: auto; font-family: var(--mono);
+      font-size: 0.78rem; line-height: 1.6; color: var(--text-s);
+      white-space: pre; margin: 0;
+    }
+    .code-block .copy-btn {
+      position: absolute; top: 8px; right: 8px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 10px; cursor: pointer;
+      font-family: var(--sans); font-size: 0.7rem; color: var(--text-t);
+      transition: var(--ease); opacity: 0;
+    }
+    .code-block:hover .copy-btn { opacity: 1; }
+    .code-block .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .code-block .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
+
+    .badge-gallery {
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    }
+
+    /* ---- API Reference ---- */
+    .api-table {
+      width: 100%; border-collapse: collapse; font-size: 0.85rem;
+      font-family: var(--sans); margin-bottom: 16px;
+    }
+    .api-table th {
+      text-align: left; padding: 10px 12px; background: var(--bg-code);
+      border: 1px solid var(--border); font-weight: 600; color: var(--text-s);
+      font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .api-table td {
+      padding: 10px 12px; border: 1px solid var(--border); vertical-align: top;
+    }
+    .api-table code {
+      font-family: var(--mono); font-size: 0.78rem; background: var(--bg-code);
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .api-table tr:hover td { background: var(--bg-code); }
+
+    /* ---- Footer ---- */
+    footer {
+      text-align: center; padding: 32px 0 40px;
+      color: var(--text-t); font-size: 0.82rem;
+      border-top: 1px solid var(--border); margin-top: 20px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ---- Loading & Error ---- */
+    .loading {
+      text-align: center; padding: 48px 0; color: var(--text-t);
+      font-style: italic;
+    }
+    .loading-dot { animation: blink 1.4s infinite both; }
+    .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+    .error-msg {
+      text-align: center; padding: 32px; background: var(--bg-card);
+      border: 1px solid #e8c4c4; border-radius: var(--r); color: #c0392b;
+      font-size: 0.9rem;
+    }
+
+    /* ---- Skeleton ---- */
+    .skeleton {
+      background: linear-gradient(90deg, var(--border-l) 25%, var(--border) 50%, var(--border-l) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 4px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    .tabs {
+      display: flex; gap: 0; margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      font-family: var(--sans); font-size: 0.78rem;
+      padding: 8px 16px; background: none; border: none;
+      color: var(--text-t); cursor: pointer; transition: var(--ease);
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .tab-btn:hover { color: var(--text-s); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .stat-value { font-size: 1.2rem; }
+      .book-item { flex-direction: column; gap: 4px; }
+      .book-date { align-self: flex-end; }
+      header { padding-top: 40px; }
+      h1 { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
+      <span class="logo">📖</span>
+      <h1>Reading Stats</h1>
+      <p class="subtitle">Track my reading journey, powered by Boox</p>
+    </header>
+
+    <!-- Stats -->
+    <div id="statsArea">
+      <div class="loading">
+        Loading<span class="loading-dot">.</span><span class="loading-dot">.</span><span class="loading-dot">.</span>
+      </div>
+    </div>
+
+    <!-- Embeds -->
+    <section class="section" id="embedSection" style="display:none;">
+      <h2>📌 Embeddable Widgets</h2>
+
+      <!-- Stats Card -->
+      <div class="embed-block">
+        <span class="embed-label">Stats Card</span>
+        <div class="embed-preview" id="statsCardPreview">
+          <img id="statsCardImg" alt="Reading Stats Card" />
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" data-group="card" data-tab="card-md">Markdown</button>
+          <button class="tab-btn" data-group="card" data-tab="card-html">HTML</button>
+          <button class="tab-btn" data-group="card" data-tab="card-bbcode">BBCode</button>
+        </div>
+        <div class="tab-content active" id="card-md">
+          <div class="code-block">
+            <button class="copy-btn" data-target="card-md-code">Copy</button>
+            <pre id="card-md-code"></pre>
+          </div>
+        </div>
+        <div class="tab-content" id="card-html">
+          <div class="code-block">
+            <button class="copy-btn" data-target="card-html-code">Copy</button>
+            <pre id="card-html-code"></pre>
+          </div>
+        </div>
+        <div class="tab-content" id="card-bbcode">
+          <div class="code-block">
+            <button class="copy-btn" data-target="card-bbcode-code">Copy</button>
+            <pre id="card-bbcode-code"></pre>
+          </div>
+        </div>
+
+        <details style="margin-top:12px;">
+          <summary style="font-family:var(--sans);font-size:0.82rem;color:var(--text-s);cursor:pointer;">Query Parameters</summary>
+          <table class="api-table" style="margin-top:10px;">
+            <thead><tr><th>Param</th><th>Values</th><th>Default</th></tr></thead>
+            <tbody>
+              <tr><td><code>theme</code></td><td><code>light</code> <code>dark</code> <code>dracula</code> <code>nord</code> <code>warm</code> <code>solarized</code></td><td><code>light</code></td></tr>
+              <tr><td><code>lang</code></td><td><code>en</code> <code>zh</code></td><td><code>en</code></td></tr>
+              <tr><td><code>hide_border</code></td><td><code>true</code> / <code>false</code></td><td><code>false</code></td></tr>
+              <tr><td><code>hide_books</code></td><td><code>true</code> / <code>false</code></td><td><code>false</code></td></tr>
+              <tr><td><code>title</code></td><td>Custom title text</td><td>—</td></tr>
+              <tr><td><code>width</code></td><td>Card width in px</td><td><code>420</code></td></tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+
+      <!-- Badges -->
+      <div class="embed-block">
+        <span class="embed-label">Badges</span>
+        <div class="embed-preview">
+          <div class="badge-gallery" id="badgeGallery"></div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" data-group="badge" data-tab="badge-md">Markdown</button>
+          <button class="tab-btn" data-group="badge" data-tab="badge-html">HTML</button>
+        </div>
+        <div class="tab-content active" id="badge-md">
+          <div class="code-block">
+            <button class="copy-btn" data-target="badge-md-code">Copy</button>
+            <pre id="badge-md-code"></pre>
+          </div>
+        </div>
+        <div class="tab-content" id="badge-html">
+          <div class="code-block">
+            <button class="copy-btn" data-target="badge-html-code">Copy</button>
+            <pre id="badge-html-code"></pre>
+          </div>
+        </div>
+
+        <details style="margin-top:12px;">
+          <summary style="font-family:var(--sans);font-size:0.82rem;color:var(--text-s);cursor:pointer;">Available Metrics & Parameters</summary>
+          <table class="api-table" style="margin-top:10px;">
+            <thead><tr><th>Metric</th><th>Endpoint</th></tr></thead>
+            <tbody>
+              <tr><td>Total Reading Time</td><td><code>/api/badge/reading-time</code></td></tr>
+              <tr><td>Pages Read</td><td><code>/api/badge/pages</code></td></tr>
+              <tr><td>Books Reading</td><td><code>/api/badge/books</code></td></tr>
+              <tr><td>Books Finished</td><td><code>/api/badge/finished</code></td></tr>
+              <tr><td>Notes Count</td><td><code>/api/badge/notes</code></td></tr>
+              <tr><td>Reading Days</td><td><code>/api/badge/reading-days</code></td></tr>
+            </tbody>
+          </table>
+          <table class="api-table">
+            <thead><tr><th>Param</th><th>Values</th><th>Default</th></tr></thead>
+            <tbody>
+              <tr><td><code>style</code></td><td><code>flat</code> <code>flat-square</code> <code>plastic</code> <code>for-the-badge</code> <code>social</code></td><td><code>flat</code></td></tr>
+              <tr><td><code>color</code></td><td>Hex or named color</td><td>Per metric</td></tr>
+              <tr><td><code>labelColor</code></td><td>Hex or named color</td><td><code>grey</code></td></tr>
+              <tr><td><code>label</code></td><td>Custom label text</td><td>Per metric</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+
+      <!-- Badge Styles Showcase -->
+      <div class="embed-block">
+        <span class="embed-label">Badge Styles</span>
+        <div class="embed-preview" id="styleShowcase" style="flex-direction:column;gap:12px;"></div>
+      </div>
+    </section>
+
+    <!-- API -->
+    <section class="section" id="apiSection" style="display:none;">
+      <h2>🔗 API</h2>
+      <table class="api-table">
+        <thead><tr><th>Endpoint</th><th>Response</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>GET /api</code></td>
+            <td>JSON</td>
+            <td>Reading stats as structured JSON</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/stats-card</code></td>
+            <td>SVG</td>
+            <td>GitHub-style stats card image</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/badge/:metric</code></td>
+            <td>SVG</td>
+            <td>Shields-style badge for a specific metric</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      Crafted with 📖 &amp; ☕ — Data from <a href="https://send2boox.com" target="_blank" rel="noopener">Boox</a>
+      · Badges by <a href="https://shields.io" target="_blank" rel="noopener">Shields.io</a>
+      · <a href="https://github.com" target="_blank" rel="noopener">Source</a>
+    </footer>
+  </div>
+
+  <script>
+    const BASE = location.origin;
+
+    // ---- Theme ----
+    const toggle = document.getElementById('themeToggle');
+    function setTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      toggle.textContent = t === 'dark' ? '☀️' : '🌙';
+      localStorage.setItem('theme', t);
+    }
+    toggle.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      setTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+    // Init theme
+    const saved = localStorage.getItem('theme');
+    if (saved) setTheme(saved);
+    else if (matchMedia('(prefers-color-scheme:dark)').matches) setTheme('dark');
+
+    // ---- Tabs ----
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const group = btn.dataset.group;
+        document.querySelectorAll(`.tab-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        // Find siblings
+        const parent = btn.closest('.embed-block');
+        parent.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ---- Copy ----
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.target);
+        navigator.clipboard.writeText(target.textContent).then(() => {
+          btn.textContent = 'Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+        });
+      });
+    });
+
+    // ---- Helpers ----
+    function formatTime(ms) {
+      const h = Math.floor(ms / 1000 / 60 / 60);
+      const d = Math.floor(h / 24);
+      const rh = h % 24;
+      if (d > 0) return `${d}d ${rh}h`;
+      return `${h}h`;
+    }
+    function formatNum(n) { return n.toLocaleString('en-US'); }
+    function formatDate(s) {
+      if (!s) return '';
+      const d = new Date(s);
+      return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    function cleanTitle(t, n) {
+      let s = t || n || 'Unknown';
+      s = s.replace(/\.(epub|mobi|pdf|azw3?|txt|djvu|cbz|cbr|fb2)$/i, '');
+      s = s.replace(/\s*\(Z-Library\)/gi, '');
+      const w = s.replace(/\s*\([^)]+\)\s*$/, '');
+      if (w.length > 0) s = w;
+      return s.replace(/_/g, ' ').trim();
+    }
+
+    // ---- Load Data ----
+    async function loadStats() {
+      const area = document.getElementById('statsArea');
+      try {
+        const res = await fetch(`${BASE}/api`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const s = json.stats;
+
+        // Render stats grid
+        const stats = [
+          { icon: '⏱', value: formatTime(s.totalReadingTime.ms), label: '阅读时长' },
+          { icon: '📄', value: formatNum(s.pageCount), label: '阅读页数' },
+          { icon: '📚', value: s.booksReading, label: '在读' },
+          { icon: '✅', value: s.booksFinished, label: '已读完' },
+          { icon: '📝', value: s.noteCount, label: '笔记' },
+          { icon: '📅', value: s.readingDays, label: '阅读天数' },
+        ];
+
+        let html = `<div class="stats-grid">${stats.map(s => `
+          <div class="stat-card">
+            <span class="stat-icon">${s.icon}</span>
+            <span class="stat-value">${s.value}</span>
+            <span class="stat-label">${s.label}</span>
+          </div>`).join('')}</div>`;
+
+        // Recently finished
+        const books = json.recentlyFinished || [];
+        if (books.length > 0) {
+          html += `<div class="section"><div class="section-title">📕 最近读完</div><ul class="book-list">`;
+          books.forEach(b => {
+            const title = cleanTitle(b.title, '');
+            const author = b.author || '';
+            const date = formatDate(b.lastRead);
+            html += `<li class="book-item">
+              <div class="book-title"><span>${esc(title)}</span></div>
+              ${author ? `<span class="book-author">${esc(author)}</span>` : ''}
+              ${date ? `<span class="book-date">${date}</span>` : ''}
+            </li>`;
+          });
+          html += `</ul></div>`;
+        }
+
+        area.innerHTML = html;
+
+        // Show embed section & populate
+        document.getElementById('embedSection').style.display = '';
+        document.getElementById('apiSection').style.display = '';
+        populateEmbeds();
+
+      } catch (e) {
+        area.innerHTML = `<div class="error-msg">⚠️ Failed to load reading stats<br><small>${esc(e.message)}</small></div>`;
+        // Still show embed section with placeholders
+        document.getElementById('embedSection').style.display = '';
+        document.getElementById('apiSection').style.display = '';
+        populateEmbeds();
+      }
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function populateEmbeds() {
+      // Stats Card
+      const cardUrl = `${BASE}/api/stats-card`;
+      const cardImg = document.getElementById('statsCardImg');
+      cardImg.src = cardUrl;
+
+      document.getElementById('card-md-code').textContent =
+        `![Reading Stats](${cardUrl})\n\n<!-- Dark theme -->\n![Reading Stats](${cardUrl}?theme=dark)\n\n<!-- Chinese -->\n![阅读统计](${cardUrl}?lang=zh&theme=warm)`;
+      document.getElementById('card-html-code').textContent =
+        `<img src="${cardUrl}" alt="Reading Stats" />\n\n<!-- Dark theme -->\n<img src="${cardUrl}?theme=dark" alt="Reading Stats" />`;
+      document.getElementById('card-bbcode-code').textContent =
+        `[img]${cardUrl}[/img]`;
+
+      // Badges
+      const metrics = [
+        { key: 'reading-time', label: 'Reading Time' },
+        { key: 'pages', label: 'Pages' },
+        { key: 'books', label: 'Books' },
+        { key: 'finished', label: 'Finished' },
+        { key: 'notes', label: 'Notes' },
+        { key: 'reading-days', label: 'Reading Days' },
+      ];
+
+      const gallery = document.getElementById('badgeGallery');
+      gallery.innerHTML = metrics.map(m =>
+        `<img src="${BASE}/api/badge/${m.key}" alt="${m.label}" />`
+      ).join('\n');
+
+      const mdLines = metrics.map(m =>
+        `![${m.label}](${BASE}/api/badge/${m.key})`
+      ).join('\n');
+      document.getElementById('badge-md-code').textContent = mdLines;
+
+      const htmlLines = metrics.map(m =>
+        `<img src="${BASE}/api/badge/${m.key}" alt="${m.label}" />`
+      ).join('\n');
+      document.getElementById('badge-html-code').textContent = htmlLines;
+
+      // Style showcase
+      const showcase = document.getElementById('styleShowcase');
+      const styles = ['flat', 'flat-square', 'plastic', 'for-the-badge', 'social'];
+      showcase.innerHTML = styles.map(st => `
+        <div style="display:flex;align-items:center;gap:12px;width:100%;">
+          <code style="font-family:var(--mono);font-size:0.75rem;color:var(--text-t);min-width:110px;text-align:right;">${st}</code>
+          <img src="${BASE}/api/badge/reading-time?style=${st}" alt="${st}" />
+        </div>
+      `).join('');
+    }
+
+    loadStats();
+  </script>
+</body>
+</html>

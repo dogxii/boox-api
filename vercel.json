@@ -1,0 +1,35 @@
+{
+  "rewrites": [
+    { "source": "/api", "destination": "/api/index" },
+    { "source": "/api/stats-card", "destination": "/api/stats-card" },
+    { "source": "/api/badge/:metric", "destination": "/api/badge/[metric]" }
+  ],
+  "headers": [
+    {
+      "source": "/api/stats-card",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=1800, s-maxage=1800, stale-while-revalidate=3600" },
+        { "key": "Content-Type", "value": "image/svg+xml; charset=utf-8" }
+      ]
+    },
+    {
+      "source": "/api/badge/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=1800, s-maxage=1800, stale-while-revalidate=3600" },
+        { "key": "Content-Type", "value": "image/svg+xml; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type" }
+      ]
+    },
+    {
+      "source": "/api",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=600, s-maxage=600, stale-while-revalidate=1200" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type" }
+      ]
+    }
+  ]
+}
